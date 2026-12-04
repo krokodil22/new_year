@@ -1,0 +1,248 @@
+import { calendar, defaultFormats, moscowOpening } from './schedule.js';
+import { listWorks, saveWork } from './storage.js';
+
+const windows = document.querySelector('#windows');
+const dialog = document.querySelector('#window-dialog');
+const heading = document.querySelector('#window-title');
+const dateLine = document.querySelector('#window-date');
+const content = document.querySelector('#window-content');
+const status = document.querySelector('#window-status');
+const devStatus = document.querySelector('#dev-status');
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
+const fullDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Moscow' });
+const works = new Map();
+let developerDate = null;
+let activeEntry = null;
+let viewVersion = 0;
+let openingTimer;
+
+const isTask = (entry) => typeof entry.id === 'number';
+const now = () => developerDate === 'all' ? Infinity : developerDate ?? Date.now();
+const isOpen = (entry) => now() >= moscowOpening(entry.date);
+const tileLabel = (entry) => isTask(entry) ? 'Задание ' + entry.id : 'Сборник работ';
+const cardSignatures = {
+  png: [[137, 80, 78, 71, 13, 10, 26, 10]],
+  gif: ['GIF87a', 'GIF89a'].map((signature) => [...signature].map((character) => character.charCodeAt(0))),
+};
+
+async function validateImage(file, extension) {
+  const signatures = cardSignatures[extension];
+  if (signatures) {
+    const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (!signatures.some((signature) => signature.every((byte, index) => header[index] === byte))) {
+      throw new Error('Invalid image signature');
+    }
+  }
+  const image = await createImageBitmap(file);
+  image.close();
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function externalLink(url, text) {
+  const link = element('a', '', text);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+const tiles = calendar.map((entry) => {
+  const tile = element('button', 'tile' + (isTask(entry) ? '' : ' collection'));
+  tile.type = 'button';
+  tile.style.setProperty('--tile', entry.color);
+  tile.setAttribute('aria-haspopup', 'dialog');
+  const date = element('time', 'tile-date');
+  date.dateTime = entry.date + 'T10:00:00+03:00';
+  const [day, month] = dateFormat.format(moscowOpening(entry.date)).split(' ');
+  date.append(element('strong', '', day), element('small', '', month));
+  const icon = element('span', 'tile-icon', entry.icon);
+  icon.setAttribute('aria-hidden', 'true');
+  const state = element('span', 'tile-state');
+  tile.append(element('span', 'tile-label', tileLabel(entry)), date, icon, state);
+  tile.addEventListener('click', () => {
+    activeEntry = entry;
+    renderDialog(entry);
+    dialog.showModal();
+  });
+  windows.append(tile);
+  return { entry, state };
+});
+
+function refreshCalendar() {
+  for (const { entry, state } of tiles) {
+    if (!isOpen(entry)) {
+      const lock = element('span', 'state-icon');
+      lock.setAttribute('aria-hidden', 'true');
+      state.replaceChildren(lock, 'Скоро откроется');
+    } else {
+      state.textContent = works.has(entry.id) ? '✓ Работа сохранена' : 'Открыть →';
+    }
+  }
+  clearTimeout(openingTimer);
+  const next = calendar.find((entry) => !isOpen(entry));
+  if (developerDate === null && next) {
+    openingTimer = setTimeout(refreshTime, Math.min(2147483647, Math.max(0, moscowOpening(next.date) - Date.now())));
+  }
+}
+
+function refreshTime() {
+  refreshCalendar();
+  if (dialog.open && activeEntry && dialog.dataset.open !== String(isOpen(activeEntry))) {
+    renderDialog(activeEntry);
+  }
+}
+
+function renderDialog(entry) {
+  const version = ++viewVersion;
+  const open = isOpen(entry);
+  dialog.dataset.open = String(open);
+  dateLine.textContent = fullDate.format(moscowOpening(entry.date)) + ' МСК';
+  heading.textContent = tileLabel(entry);
+  content.replaceChildren();
+  status.textContent = '';
+
+  if (!open) {
+    content.append(element('p', '', 'Это окошко откроется в указанное время. Загляни сюда позже!'));
+  } else if (isTask(entry)) {
+    renderTask(entry, version);
+  } else {
+    renderCollection(entry, version);
+  }
+}
+
+function renderTask(entry, version) {
+  if (entry.title) content.append(element('p', '', entry.title));
+  else content.append(element('p', '', 'Условие задания появится позже.'));
+  if (entry.link) content.append(externalLink(entry.link, entry.linkLabel));
+
+  const formats = entry.formats ?? defaultFormats;
+  const upload = element('div', 'upload');
+  const label = element('label', '', 'Загрузи свою работу');
+  label.htmlFor = 'work-file';
+  const input = element('input');
+  input.id = 'work-file';
+  input.type = 'file';
+  input.accept = formats.map((format) => '.' + format).join(',');
+  input.setAttribute('aria-describedby', 'file-hint');
+  const hint = element('p', 'file-hint', formats.map((format) => format.toUpperCase()).join(', ') + ' · до 25 МБ. Новый файл заменит предыдущий.');
+  hint.id = 'file-hint';
+  upload.append(label, input, hint);
+  content.append(upload);
+  if (works.has(entry.id)) status.textContent = 'Сохранено: ' + works.get(entry.id).file.name;
+
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file || !isOpen(entry)) return;
+    input.value = '';
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (!file.name.includes('.') || !formats.includes(extension) || file.size === 0 || file.size > 25 * 1024 * 1024) {
+      status.textContent = 'Выбери непустой файл в одном из указанных форматов размером до 25 МБ.';
+      return;
+    }
+
+    input.disabled = true;
+    status.textContent = 'Сохраняем работу…';
+    try {
+      if (['png', 'gif', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+        await validateImage(file, extension);
+      }
+      if (!isOpen(entry)) return;
+      const work = { id: entry.id, file, extension };
+      await saveWork(work);
+      works.set(entry.id, work);
+      refreshCalendar();
+      if (version === viewVersion) status.textContent = 'Сохранено: ' + file.name;
+    } catch {
+      if (version === viewVersion) status.textContent = 'Не удалось сохранить файл. Проверь, открывается ли он и есть ли свободное место в браузере.';
+    } finally {
+      input.disabled = false;
+    }
+  });
+}
+
+function renderCollection(entry, version) {
+  const hint = element('p', '', 'Скачай свои работы и отправь в чат группы на сайте ');
+  hint.append(externalLink('https://tetrika-school.ru/', 'tetrika-school.ru'), '.');
+  const download = element('button', 'button primary', 'Скачать сборник работ');
+  download.type = 'button';
+  download.addEventListener('click', async () => {
+    if (!isOpen(entry)) return;
+    download.disabled = true;
+    status.textContent = 'Собираем PDF…';
+    try {
+      const saved = (await listWorks()).filter((work) => {
+        const task = calendar.find((item) => item.id === work.id);
+        return task && isOpen(task);
+      });
+      if (!saved.length) {
+        if (version === viewVersion) status.textContent = 'Сначала загрузи хотя бы одну работу.';
+        return;
+      }
+      const { makeCollection } = await import('./pdf.js');
+      const pdf = await makeCollection(saved);
+      if (!isOpen(entry)) return;
+      const url = URL.createObjectURL(pdf);
+      const link = element('a');
+      link.href = url;
+      link.download = 'Сборник работ — ' + dateFormat.format(moscowOpening(entry.date)) + '.pdf';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      if (version === viewVersion) status.textContent = 'Сборник готов.';
+    } catch {
+      if (version === viewVersion) status.textContent = 'Не удалось собрать PDF. Попробуй ещё раз.';
+    } finally {
+      download.disabled = false;
+    }
+  });
+  content.append(hint, download);
+}
+
+window.adventDev = Object.freeze({
+  openAll() {
+    developerDate = 'all';
+    devStatus.hidden = false;
+    devStatus.textContent = 'Режим разработчика · все окошки открыты';
+    refreshTime();
+  },
+  setDate(isoDate) {
+    if (typeof isoDate !== 'string' || !/T.*(Z|[+-]\d{2}:\d{2})$/.test(isoDate) || !Number.isFinite(Date.parse(isoDate))) {
+      throw new TypeError('Укажи дату ISO с часовым поясом, например 2026-12-29T10:00:00+03:00');
+    }
+    developerDate = Date.parse(isoDate);
+    devStatus.hidden = false;
+    devStatus.textContent = 'Режим разработчика · ' + fullDate.format(developerDate) + ' МСК';
+    refreshTime();
+  },
+  reset() {
+    developerDate = null;
+    devStatus.hidden = true;
+    refreshTime();
+  },
+});
+
+dialog.addEventListener('close', () => {
+  activeEntry = null;
+  viewVersion++;
+});
+window.addEventListener('focus', refreshTime);
+document.addEventListener('visibilitychange', refreshTime);
+refreshCalendar();
+listWorks().then((saved) => {
+  for (const work of saved) {
+    if (!works.has(work.id)) works.set(work.id, work);
+  }
+  refreshCalendar();
+  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry) && !status.textContent) {
+    status.textContent = 'Сохранено: ' + works.get(activeEntry.id).file.name;
+  }
+}).catch(() => {
+  document.querySelector('.storage-note').textContent = 'Хранилище браузера недоступно. Проверь настройки хранения данных сайта.';
+});

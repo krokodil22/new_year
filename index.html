@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#133c31">
+  <title>Новогодний адвент-календарь · Тетрика</title>
+  <link rel="icon" href="./logo.webp" type="image/webp">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell nav">
+      <a class="brand" href="./" aria-label="Тетрика, главная"><img src="./logo.webp" alt="">Тетрика</a>
+      <a class="nav-link" href="#calendar">К календарю <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="season"><span aria-hidden="true">✦</span> 29 декабря – 10 января</p>
+        <h1 id="title">Новогодний<br>адвент-календарь</h1>
+        <p class="hero-description">Открывай задания в праздничные дни, создавай свои работы и собирай их в один новогодний сборник.</p>
+        <a class="button primary" href="#calendar">Открыть календарь <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true"></div>
+    </section>
+
+    <section class="calendar" id="calendar" aria-labelledby="calendar-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="calendar-title">Календарь заданий</h2>
+          <p>Открывай окошки, чтобы узнать, что тебя ждёт.</p>
+        </div>
+        <div class="time-note"><span aria-hidden="true">◷</span> Открытие в 10:00 МСК</div>
+      </div>
+      <p id="dev-status" class="dev-status" hidden></p>
+      <div id="windows" class="windows"></div>
+      <noscript>Включи JavaScript, чтобы открывать окошки и сохранять работы.</noscript>
+      <p class="storage-note">Работы сохраняются в этом браузере на этом устройстве.</p>
+    </section>
+  </main>
+
+  <footer class="shell footer"><a class="brand" href="./"><img src="./logo.webp" alt="">Тетрика</a><span>Новый год 2026–2027</span></footer>
+
+  <dialog id="window-dialog" aria-labelledby="window-title">
+    <form method="dialog" class="close-form"><button class="close" aria-label="Закрыть">×</button></form>
+    <p class="dialog-date" id="window-date"></p>
+    <h2 id="window-title"></h2>
+    <div id="window-content"></div>
+    <p id="window-status" class="window-status" role="status"></p>
+  </dialog>
+</body>
+</html>
