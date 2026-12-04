@@ -39,7 +39,7 @@ export const calendar = [
     exampleImageAlt: 'Пример новогодней ёлки в 3D-редакторе',
     link: 'https://tetrika-learn.ru/3d/',
     linkLabel: 'Открыть 3D-редактор',
-    uploadInstruction: 'Чтобы сохранить работу, выберите "Экспорт JSON", загрузите скаченный файл ниже и выберите ракурс.',
+    uploadInstruction: 'Чтобы сохранить работу, выберите "Экспорт JSON", загрузите скачанный файл ниже и выберите ракурс.',
     exportExampleImage: './assets/3d2.png',
     formats: ['json'],
   },
