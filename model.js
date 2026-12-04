@@ -11,6 +11,16 @@ const primitives = {
   cylinder: () => new THREE.CylinderGeometry(1, 1, 1, 32),
   torus: () => new THREE.TorusGeometry(0.35, 0.15, 16, 32),
   pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+  heart: () => {
+    const outline = new THREE.Shape();
+    outline.moveTo(0, 0.45);
+    outline.bezierCurveTo(-0.35, 1.14, -1, 0.9, -1, 0.35);
+    outline.bezierCurveTo(-1, -0.1, -0.45, -0.58, 0, -1);
+    outline.bezierCurveTo(0.45, -0.58, 1, -0.1, 1, 0.35);
+    outline.bezierCurveTo(1, 0.9, 0.35, 1.14, 0, 0.45);
+    outline.closePath();
+    return new THREE.ExtrudeGeometry(outline, { depth: 0.2, bevelEnabled: false }).center();
+  },
   star: () => {
     const outline = new THREE.Shape();
     for (let index = 0; index < 10; index++) {
