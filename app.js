@@ -8,6 +8,9 @@ const dateLine = document.querySelector('#window-date');
 const content = document.querySelector('#window-content');
 const status = document.querySelector('#window-status');
 const devStatus = document.querySelector('#dev-status');
+const download = document.querySelector('#download-collection');
+const collectionStatus = document.querySelector('#collection-status');
+const collectionHint = document.querySelector('#collection-hint');
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
 const fullDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Moscow' });
 const works = new Map();
@@ -15,11 +18,11 @@ let developerDate = null;
 let activeEntry = null;
 let viewVersion = 0;
 let openingTimer;
+let exporting = false;
 
-const isTask = (entry) => typeof entry.id === 'number';
 const now = () => developerDate === 'all' ? Infinity : developerDate ?? Date.now();
 const isOpen = (entry) => now() >= moscowOpening(entry.date);
-const tileLabel = (entry) => isTask(entry) ? 'Задание ' + entry.id : 'Сборник работ';
+const tileLabel = (entry) => 'Задание ' + entry.id;
 const cardSignatures = {
   png: [[137, 80, 78, 71, 13, 10, 26, 10]],
   gif: ['GIF87a', 'GIF89a'].map((signature) => [...signature].map((character) => character.charCodeAt(0))),
@@ -53,7 +56,7 @@ function externalLink(url, text) {
 }
 
 const tiles = calendar.map((entry) => {
-  const tile = element('button', 'tile' + (isTask(entry) ? '' : ' collection'));
+  const tile = element('button', 'tile');
   tile.type = 'button';
   tile.style.setProperty('--tile', entry.color);
   tile.setAttribute('aria-haspopup', 'dialog');
@@ -84,6 +87,10 @@ function refreshCalendar() {
       state.textContent = works.has(entry.id) ? '✓ Работа сохранена' : 'Открыть →';
     }
   }
+  const collectionOpen = isOpen(calendar[0]);
+  download.disabled = !collectionOpen || exporting;
+  collectionHint.hidden = collectionOpen;
+  if (!collectionOpen) collectionStatus.textContent = '';
   clearTimeout(openingTimer);
   const next = calendar.find((entry) => !isOpen(entry));
   if (developerDate === null && next) {
@@ -109,10 +116,8 @@ function renderDialog(entry) {
 
   if (!open) {
     content.append(element('p', '', 'Это окошко откроется в указанное время. Загляни сюда позже!'));
-  } else if (isTask(entry)) {
-    renderTask(entry, version);
   } else {
-    renderCollection(entry, version);
+    renderTask(entry, version);
   }
 }
 
@@ -166,44 +171,36 @@ function renderTask(entry, version) {
   });
 }
 
-function renderCollection(entry, version) {
-  const hint = element('p', '', 'Скачай свои работы и отправь в чат группы на сайте ');
-  hint.append(externalLink('https://tetrika-school.ru/', 'tetrika-school.ru'), '.');
-  const download = element('button', 'button primary', 'Скачать сборник работ');
-  download.type = 'button';
-  download.addEventListener('click', async () => {
-    if (!isOpen(entry)) return;
-    download.disabled = true;
-    status.textContent = 'Собираем PDF…';
-    try {
-      const saved = (await listWorks()).filter((work) => {
-        const task = calendar.find((item) => item.id === work.id);
-        return task && isOpen(task);
-      });
-      if (!saved.length) {
-        if (version === viewVersion) status.textContent = 'Сначала загрузи хотя бы одну работу.';
-        return;
-      }
-      const { makeCollection } = await import('./pdf.js');
-      const pdf = await makeCollection(saved);
-      if (!isOpen(entry)) return;
-      const url = URL.createObjectURL(pdf);
-      const link = element('a');
-      link.href = url;
-      link.download = 'Сборник работ — ' + dateFormat.format(moscowOpening(entry.date)) + '.pdf';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      if (version === viewVersion) status.textContent = 'Сборник готов.';
-    } catch {
-      if (version === viewVersion) status.textContent = 'Не удалось собрать PDF. Попробуй ещё раз.';
-    } finally {
-      download.disabled = false;
+download.addEventListener('click', async () => {
+  if (!isOpen(calendar[0]) || exporting) return;
+  exporting = true;
+  download.disabled = true;
+  collectionStatus.textContent = 'Собираем PDF…';
+  try {
+    const saved = await listWorks();
+    if (!saved.length) {
+      if (isOpen(calendar[0])) collectionStatus.textContent = 'Сначала загрузи хотя бы одну работу.';
+      return;
     }
-  });
-  content.append(hint, download);
-}
+    const { makeCollection } = await import('./pdf.js');
+    const pdf = await makeCollection(saved);
+    if (!isOpen(calendar[0])) return;
+    const url = URL.createObjectURL(pdf);
+    const link = element('a');
+    link.href = url;
+    link.download = 'Сборник работ.pdf';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    collectionStatus.textContent = 'Сборник готов.';
+  } catch {
+    if (isOpen(calendar[0])) collectionStatus.textContent = 'Не удалось собрать PDF. Попробуй ещё раз.';
+  } finally {
+    exporting = false;
+    download.disabled = !isOpen(calendar[0]);
+  }
+});
 
 window.adventDev = Object.freeze({
   openAll() {
