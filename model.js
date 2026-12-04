@@ -7,14 +7,14 @@ const primitives = {
     : new THREE.BoxGeometry(),
   // The editor exports multipliers for these primitives, whose base radius is one unit.
   sphere: () => new THREE.SphereGeometry(1, 32, 16),
-  cone: () => new THREE.ConeGeometry(1, 1, 32),
+  cone: () => new THREE.ConeGeometry(1, 1.2, 32),
   cylinder: () => new THREE.CylinderGeometry(1, 1, 1, 32),
   torus: () => new THREE.TorusGeometry(0.35, 0.15, 16, 32),
   pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
   star: () => {
     const outline = new THREE.Shape();
     for (let index = 0; index < 10; index++) {
-      const angle = Math.PI / 2 + index * Math.PI / 5;
+      const angle = -Math.PI / 2 + index * Math.PI / 5;
       const radius = index % 2 === 0 ? 1 : 0.44;
       const x = radius * Math.cos(angle);
       const y = radius * Math.sin(angle);
