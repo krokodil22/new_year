@@ -33,9 +33,9 @@ async function addCanvas(pdf, canvas) {
   page.drawImage(image, { x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT });
 }
 
-async function addImage(pdf, work) {
+async function addImage(pdf, work, source = work.file) {
   const { canvas, context } = pageCanvas('Задание ' + work.id, work.file.name);
-  const bitmap = await createImageBitmap(work.file);
+  const bitmap = await createImageBitmap(source);
   try {
     const scale = Math.min(MAX_LINE_WIDTH / bitmap.width, (PAGE_HEIGHT - BODY_START - MARGIN) / bitmap.height);
     const width = bitmap.width * scale;
@@ -127,6 +127,10 @@ export async function makeCollection(works) {
         break;
       case 'txt':
         await addText(pdf, work);
+        break;
+      case 'json':
+        if (work.modelImage) await addImage(pdf, work, work.modelImage);
+        else await addAttachmentPage(pdf, work, 'Для этой 3D-модели не сохранён ракурс.');
         break;
       case 'pdf': {
         let pages;

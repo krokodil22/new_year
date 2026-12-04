@@ -21,6 +21,8 @@ let viewVersion = 0;
 let openingTimer;
 let exporting = false;
 let previewUrl;
+let modelPreviewUrl;
+let modelViewer;
 
 const now = () => developerDate === 'all' ? Infinity : developerDate ?? Date.now();
 const isOpen = (entry) => now() >= moscowOpening(entry.date);
@@ -118,6 +120,7 @@ function renderDialog(entry) {
   dateLine.textContent = fullDate.format(moscowOpening(entry.date)) + ' МСК';
   heading.textContent = tileLabel(entry);
   clearWorkPreview();
+  closeModelViewer();
   content.replaceChildren();
   status.textContent = '';
 
@@ -132,7 +135,14 @@ function renderDialog(entry) {
 
 function clearWorkPreview() {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (modelPreviewUrl) URL.revokeObjectURL(modelPreviewUrl);
   previewUrl = undefined;
+  modelPreviewUrl = undefined;
+}
+
+function closeModelViewer() {
+  modelViewer?.dispose();
+  modelViewer = undefined;
 }
 
 function showWorkPreview(work) {
@@ -158,10 +168,11 @@ function showWorkPreview(work) {
   original.download = file.name;
   preview.append(original);
 
-  if (imageFormats.includes(extension)) {
+  if (imageFormats.includes(extension) || work.modelImage) {
     const image = element('img', 'work-media');
-    image.alt = 'Превью загруженной работы';
-    image.src = previewUrl;
+    image.alt = work.modelImage ? 'Сохранённый ракурс 3D-модели' : 'Превью загруженной работы';
+    if (work.modelImage) modelPreviewUrl = URL.createObjectURL(work.modelImage);
+    image.src = modelPreviewUrl ?? previewUrl;
     preview.insertBefore(image, original);
   } else if (extension === 'txt') {
     const text = element('pre', 'work-text', 'Загружаем превью…');
@@ -231,6 +242,7 @@ function renderTask(entry, version) {
   }
 
   const formats = entry.formats ?? defaultFormats;
+  const isModel = formats.includes('json');
   const upload = element('div', 'upload');
   const label = element('label', '', 'Загрузи свою работу');
   label.htmlFor = 'work-file';
@@ -239,18 +251,22 @@ function renderTask(entry, version) {
   input.type = 'file';
   input.accept = formats.map((format) => '.' + format).join(',');
   input.setAttribute('aria-describedby', 'file-hint');
-  const hint = element('p', 'file-hint', formats.map((format) => format.toUpperCase()).join(', ') + ' · до 25 МБ. Новый файл заменит предыдущий.');
+  const hint = element('p', 'file-hint', isModel
+    ? 'Скачай проект из 3D-редактора и загрузи JSON-файл до 25 МБ. Затем выбери ракурс для сборника.'
+    : formats.map((format) => format.toUpperCase()).join(', ') + ' · до 25 МБ. Новый файл заменит предыдущий.');
   hint.id = 'file-hint';
   upload.append(label, input, hint);
   const preview = element('section', 'work-preview');
   preview.hidden = true;
   content.append(upload, preview);
+  if (isModel) setupModelUpload(entry, version, input, upload);
   if (works.has(entry.id)) {
     const work = works.get(entry.id);
     showWorkPreview(work);
     status.textContent = 'Сохранено: ' + work.file.name;
   }
 
+  if (isModel) return;
   input.addEventListener('change', async () => {
     const file = input.files[0];
     if (!file || !isOpen(entry)) return;
@@ -279,6 +295,115 @@ function renderTask(entry, version) {
     } finally {
       input.disabled = false;
     }
+  });
+}
+
+function setupModelUpload(entry, version, input, upload) {
+  const edit = element('button', 'button theme-button', 'Изменить ракурс');
+  edit.type = 'button';
+  edit.hidden = true;
+  const panel = element('div', 'model-panel');
+  upload.append(edit, panel);
+  loadedWorks.then(() => { edit.hidden = works.get(entry.id)?.extension !== 'json'; });
+
+  async function openModel(file, initialView) {
+    input.disabled = edit.disabled = true;
+    status.textContent = 'Открываем 3D-модель…';
+    try {
+      const { readModel, createModelViewer } = await import('./model.js');
+      const elements = await readModel(file);
+      if (version !== viewVersion || !dialog.open) return;
+      closeModelViewer();
+      panel.replaceChildren();
+      const canvas = element('canvas', 'model-canvas');
+      canvas.setAttribute('aria-label', 'Предпросмотр 3D-модели');
+      const viewer = createModelViewer(elements, canvas, initialView);
+      modelViewer = viewer;
+      const controls = element('div', 'model-controls');
+      const ranges = {};
+      for (const [axis, name, min, max] of [
+        ['yaw', 'Поворот', -180, 180],
+        ['pitch', 'Наклон', -85, 85],
+      ]) {
+        const label = element('label', '', name);
+        const slider = element('input');
+        slider.type = 'range';
+        slider.min = min;
+        slider.max = max;
+        slider.value = viewer.view[axis];
+        slider.addEventListener('input', () => {
+          viewer.view[axis] = Number(slider.value);
+          viewer.draw();
+        });
+        ranges[axis] = slider;
+        label.append(slider);
+        controls.append(label);
+      }
+      let drag;
+      canvas.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        canvas.setPointerCapture(event.pointerId);
+        drag = { x: event.clientX, y: event.clientY };
+      });
+      canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
+      canvas.addEventListener('pointermove', (event) => {
+        if (!event.isPrimary || !drag) return;
+        const yaw = viewer.view.yaw - (event.clientX - drag.x) * 0.8;
+        viewer.view.yaw = ((yaw + 180) % 360 + 360) % 360 - 180;
+        viewer.view.pitch = Math.max(-85, Math.min(85, viewer.view.pitch + (event.clientY - drag.y) * 0.8));
+        ranges.yaw.value = viewer.view.yaw;
+        ranges.pitch.value = viewer.view.pitch;
+        drag = { x: event.clientX, y: event.clientY };
+        viewer.draw();
+      });
+      const save = element('button', 'button primary', 'Использовать этот ракурс');
+      save.type = 'button';
+      panel.append(canvas, element('p', 'file-hint', 'Поверни модель перетаскиванием или ползунками.'), controls, save);
+      status.textContent = '';
+      save.addEventListener('click', async () => {
+        if (input.disabled || !isOpen(entry)) return;
+        input.disabled = edit.disabled = save.disabled = true;
+        status.textContent = 'Сохраняем ракурс…';
+        const modelView = { ...viewer.view };
+        try {
+          const modelImage = await viewer.snapshot();
+          const work = { id: entry.id, file, extension: 'json', modelImage, modelView };
+          await saveWork(work);
+          works.set(entry.id, work);
+          refreshCalendar();
+          if (version === viewVersion && dialog.open) {
+            closeModelViewer();
+            panel.replaceChildren();
+            edit.hidden = false;
+            showWorkPreview(work);
+            status.textContent = 'Модель и ракурс сохранены.';
+          }
+        } catch {
+          if (version === viewVersion) status.textContent = 'Не удалось сохранить ракурс. Попробуй ещё раз.';
+        } finally {
+          input.disabled = edit.disabled = save.disabled = false;
+        }
+      });
+    } catch (error) {
+      if (version === viewVersion) status.textContent = error.message;
+    } finally {
+      input.disabled = edit.disabled = false;
+    }
+  }
+
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file || !isOpen(entry)) return;
+    if (!/\.json$/i.test(file.name) || file.size === 0 || file.size > 25 * 1024 * 1024) {
+      status.textContent = 'Выбери непустой JSON-файл размером до 25 МБ.';
+      return;
+    }
+    openModel(file);
+  });
+  edit.addEventListener('click', () => {
+    const work = works.get(entry.id);
+    if (work?.extension === 'json' && isOpen(entry)) openModel(work.file, work.modelView);
   });
 }
 
@@ -398,6 +523,7 @@ window.adventDev = Object.freeze({
 
 dialog.addEventListener('close', () => {
   clearWorkPreview();
+  closeModelViewer();
   activeEntry = null;
   viewVersion++;
 });
