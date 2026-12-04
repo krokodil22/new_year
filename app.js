@@ -14,6 +14,7 @@ const collectionHint = document.querySelector('#collection-hint');
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
 const fullDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Moscow' });
 const works = new Map();
+const selectedThemes = new Map();
 let developerDate = null;
 let activeEntry = null;
 let viewVersion = 0;
@@ -126,6 +127,19 @@ function renderDialog(entry) {
 function renderTask(entry, version) {
   if (entry.title) content.append(element('p', '', entry.title));
   else content.append(element('p', '', 'Условие задания появится позже.'));
+  if (entry.themes?.length) {
+    const chooseTheme = element('button', 'button theme-button', 'получить тему');
+    chooseTheme.type = 'button';
+    const theme = element('p', 'task-theme', selectedThemes.get(entry.id));
+    theme.setAttribute('role', 'status');
+    chooseTheme.addEventListener('click', () => {
+      const index = Math.floor(Math.random() * entry.themes.length);
+      const selection = entry.themes[index];
+      selectedThemes.set(entry.id, selection);
+      theme.textContent = selection;
+    });
+    content.append(chooseTheme, theme);
+  }
   if (entry.exampleImage) {
     const example = element('img', 'task-example');
     example.src = entry.exampleImage;
