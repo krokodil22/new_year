@@ -126,7 +126,18 @@ function renderDialog(entry) {
 function renderTask(entry, version) {
   if (entry.title) content.append(element('p', '', entry.title));
   else content.append(element('p', '', 'Условие задания появится позже.'));
-  if (entry.link) content.append(externalLink(entry.link, entry.linkLabel));
+  if (entry.exampleImage) {
+    const example = element('img', 'task-example');
+    example.src = entry.exampleImage;
+    example.alt = 'Пример новогодней открытки';
+    content.append(example);
+  }
+  if (entry.link) {
+    if (entry.linkPrompt) content.append(element('p', 'task-link-prompt', entry.linkPrompt));
+    const link = externalLink(entry.link, entry.linkLabel);
+    link.classList.add('button', 'primary', 'task-link');
+    content.append(link);
+  }
 
   const formats = entry.formats ?? defaultFormats;
   const upload = element('div', 'upload');

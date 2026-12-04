@@ -68,6 +68,9 @@ dialog h2 { font-size: 30px; line-height: 1.13; margin: 0 28px 14px 0; }
 .window-status:empty { display: none; }
 #window-content { line-height: 1.5; }
 #window-content a { font-weight: 700; text-underline-offset: 3px; }
+.task-example { display: block; max-width: 100%; max-height: 300px; margin: 0 auto 16px; border-radius: 12px; object-fit: contain; }
+.task-link-prompt { margin-bottom: 8px; }
+.task-link { width: 100%; min-height: 52px; font-size: 18px; }
 .upload { margin-top: 18px; border-top: 1px solid #e5e6da; padding-top: 14px; }
 .upload label { display: block; font-weight: 800; margin-bottom: 6px; }
 .upload input { max-width: 100%; }
