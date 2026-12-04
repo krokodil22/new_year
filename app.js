@@ -115,7 +115,9 @@ function renderDialog(entry) {
   status.textContent = '';
 
   if (!open) {
-    content.append(element('p', '', 'Это окошко откроется в указанное время. Загляни сюда позже!'));
+    const message = element('p', '', 'Это окошко откроется в указанное время.');
+    message.append(element('br'), 'Загляни сюда позже!');
+    content.append(message);
   } else {
     renderTask(entry, version);
   }
