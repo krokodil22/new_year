@@ -10,6 +10,20 @@ const primitives = {
   cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 32),
   torus: () => new THREE.TorusGeometry(0.35, 0.15, 16, 32),
   pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+  star: () => {
+    const outline = new THREE.Shape();
+    for (let index = 0; index < 10; index++) {
+      const angle = Math.PI / 2 + index * Math.PI / 5;
+      const radius = index % 2 === 0 ? 0.5 : 0.22;
+      const x = radius * Math.cos(angle);
+      const y = radius * Math.sin(angle);
+      if (index === 0) outline.moveTo(x, y);
+      else outline.lineTo(x, y);
+    }
+    outline.closePath();
+    return new THREE.ExtrudeGeometry(outline, { depth: 0.2, bevelEnabled: false })
+      .translate(0, 0, -0.1);
+  },
 };
 
 function validVector(value) {
