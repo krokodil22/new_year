@@ -77,6 +77,13 @@ dialog h2 { font-size: 30px; line-height: 1.13; margin: 0 28px 14px 0; }
 .upload { margin-top: 18px; border-top: 1px solid #e5e6da; padding-top: 14px; }
 .upload label { display: block; font-weight: 800; margin-bottom: 6px; }
 .upload input { max-width: 100%; }
+.work-preview { margin-top: 16px; padding: 14px; border: 1px solid #dbe4d4; border-radius: 12px; background: #f2f6eb; }
+.work-preview h3 { margin: 0 0 6px; font-size: 16px; }
+.work-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.work-original { display: inline-block; margin-top: 10px; }
+.work-media { display: block; max-width: 100%; max-height: 300px; margin: 10px auto 0; border-radius: 8px; }
+.work-pdf { width: 100%; height: 300px; }
+.work-text { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; padding: 10px; border-radius: 8px; background: #fffdf7; }
 .file-hint { margin: 6px 0 0; }
 .dev-status { padding: 8px 12px; border-radius: 8px; background: #ffefb9; }
 .state-icon { width: 10px; height: 8px; border: 1.4px solid currentColor; border-radius: 2px; position: relative; margin-top: 3px; }

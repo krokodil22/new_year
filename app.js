@@ -20,10 +20,12 @@ let activeEntry = null;
 let viewVersion = 0;
 let openingTimer;
 let exporting = false;
+let previewUrl;
 
 const now = () => developerDate === 'all' ? Infinity : developerDate ?? Date.now();
 const isOpen = (entry) => now() >= moscowOpening(entry.date);
 const tileLabel = (entry) => 'Задание ' + entry.id;
+const imageFormats = ['png', 'gif', 'jpg', 'jpeg', 'webp'];
 const cardSignatures = {
   png: [[137, 80, 78, 71, 13, 10, 26, 10]],
   gif: ['GIF87a', 'GIF89a'].map((signature) => [...signature].map((character) => character.charCodeAt(0))),
@@ -112,6 +114,7 @@ function renderDialog(entry) {
   dialog.dataset.open = String(open);
   dateLine.textContent = fullDate.format(moscowOpening(entry.date)) + ' МСК';
   heading.textContent = tileLabel(entry);
+  clearWorkPreview();
   content.replaceChildren();
   status.textContent = '';
 
@@ -121,6 +124,57 @@ function renderDialog(entry) {
     content.append(message);
   } else {
     renderTask(entry, version);
+  }
+}
+
+function clearWorkPreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+}
+
+function showWorkPreview(work) {
+  const preview = content.querySelector('.work-preview');
+  clearWorkPreview();
+  const { file, extension } = work;
+  const size = file.size < 1024
+    ? file.size + ' Б'
+    : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
+      .format(file.size < 1024 ** 2 ? file.size / 1024 : file.size / 1024 ** 2)
+      + (file.size < 1024 ** 2 ? ' КБ' : ' МБ');
+  preview.replaceChildren(
+    element('h3', '', 'Загруженная работа'),
+    element('p', 'work-name', file.name),
+    element('p', 'file-hint', extension.toUpperCase() + ' · ' + size),
+  );
+  preview.hidden = false;
+
+  const previewFile = extension === 'pdf' ? file.slice(0, file.size, 'application/pdf') : file;
+  previewUrl = URL.createObjectURL(previewFile);
+  const original = element('a', 'work-original', 'Скачать исходный файл');
+  original.href = previewUrl;
+  original.download = file.name;
+  preview.append(original);
+
+  if (imageFormats.includes(extension)) {
+    const image = element('img', 'work-media');
+    image.alt = 'Превью загруженной работы';
+    image.src = previewUrl;
+    preview.insertBefore(image, original);
+  } else if (extension === 'txt') {
+    const text = element('pre', 'work-text', 'Загружаем превью…');
+    preview.insertBefore(text, original);
+    const excerpt = file.slice(0, 4096);
+    excerpt.text().then((value) => {
+      text.textContent = value + (excerpt.size < file.size ? '\n…' : '');
+    }).catch(() => {
+      text.textContent = 'Не удалось показать текст файла.';
+    });
+  } else if (extension === 'pdf' && navigator.pdfViewerEnabled) {
+    const pdf = element('object', 'work-media work-pdf');
+    pdf.type = 'application/pdf';
+    pdf.data = previewUrl;
+    pdf.setAttribute('aria-label', 'Превью PDF');
+    preview.insertBefore(pdf, original);
   }
 }
 
@@ -181,8 +235,14 @@ function renderTask(entry, version) {
   const hint = element('p', 'file-hint', formats.map((format) => format.toUpperCase()).join(', ') + ' · до 25 МБ. Новый файл заменит предыдущий.');
   hint.id = 'file-hint';
   upload.append(label, input, hint);
-  content.append(upload);
-  if (works.has(entry.id)) status.textContent = 'Сохранено: ' + works.get(entry.id).file.name;
+  const preview = element('section', 'work-preview');
+  preview.hidden = true;
+  content.append(upload, preview);
+  if (works.has(entry.id)) {
+    const work = works.get(entry.id);
+    showWorkPreview(work);
+    status.textContent = 'Сохранено: ' + work.file.name;
+  }
 
   input.addEventListener('change', async () => {
     const file = input.files[0];
@@ -197,7 +257,7 @@ function renderTask(entry, version) {
     input.disabled = true;
     status.textContent = 'Сохраняем работу…';
     try {
-      if (['png', 'gif', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+      if (imageFormats.includes(extension)) {
         await validateImage(file, extension);
       }
       if (!isOpen(entry)) return;
@@ -205,6 +265,7 @@ function renderTask(entry, version) {
       await saveWork(work);
       works.set(entry.id, work);
       refreshCalendar();
+      if (dialog.open && activeEntry === entry && isOpen(entry)) showWorkPreview(work);
       if (version === viewVersion) status.textContent = 'Сохранено: ' + file.name;
     } catch {
       if (version === viewVersion) status.textContent = 'Не удалось сохранить файл. Проверь, открывается ли он и есть ли свободное место в браузере.';
@@ -269,6 +330,7 @@ window.adventDev = Object.freeze({
 });
 
 dialog.addEventListener('close', () => {
+  clearWorkPreview();
   activeEntry = null;
   viewVersion++;
 });
@@ -280,8 +342,10 @@ listWorks().then((saved) => {
     if (!works.has(work.id)) works.set(work.id, work);
   }
   refreshCalendar();
-  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry) && !status.textContent) {
-    status.textContent = 'Сохранено: ' + works.get(activeEntry.id).file.name;
+  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry)) {
+    const work = works.get(activeEntry.id);
+    showWorkPreview(work);
+    if (!status.textContent) status.textContent = 'Сохранено: ' + work.file.name;
   }
 }).catch(() => {
   document.querySelector('.storage-note').textContent = 'Хранилище браузера недоступно. Проверь настройки хранения данных сайта.';
