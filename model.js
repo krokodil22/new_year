@@ -9,8 +9,8 @@ const primitives = {
   sphere: () => new THREE.SphereGeometry(1, 32, 16),
   cone: () => new THREE.ConeGeometry(1, 1.2, 32),
   cylinder: () => new THREE.CylinderGeometry(1, 1, 1, 32),
-  torus: () => new THREE.TorusGeometry(0.35, 0.15, 16, 32),
-  pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+  torus: () => new THREE.TorusGeometry(1, 0.3, 16, 32),
+  pyramid: () => new THREE.ConeGeometry(Math.SQRT2, 2, 4).rotateY(Math.PI / 4),
   heart: () => {
     const outline = new THREE.Shape();
     outline.moveTo(0, 0.45);
@@ -19,7 +19,9 @@ const primitives = {
     outline.bezierCurveTo(0.45, -0.58, 1, -0.1, 1, 0.35);
     outline.bezierCurveTo(1, 0.9, 0.35, 1.14, 0, 0.45);
     outline.closePath();
-    return new THREE.ExtrudeGeometry(outline, { depth: 0.2, bevelEnabled: false }).center();
+    return new THREE.ExtrudeGeometry(outline, { depth: 0.2, bevelEnabled: false })
+      .center()
+      .rotateZ(Math.PI);
   },
   star: () => {
     const outline = new THREE.Shape();
