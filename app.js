@@ -1,5 +1,6 @@
 import { calendar, defaultFormats, moscowOpening } from './schedule.js';
 import { listWorks, saveWork } from './storage.js';
+import { drawDiploma, renderQuiz } from './quiz.js';
 
 const windows = document.querySelector('#windows');
 const dialog = document.querySelector('#window-dialog');
@@ -60,6 +61,17 @@ function externalLink(url, text) {
   return link;
 }
 
+function downloadFile(file, filename) {
+  const url = URL.createObjectURL(file);
+  const link = element('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 const tiles = calendar.map((entry) => {
   const tile = element('button', 'tile');
   tile.type = 'button';
@@ -85,7 +97,8 @@ const tiles = calendar.map((entry) => {
 function refreshCalendar() {
   for (const { entry, tile, state } of tiles) {
     const open = isOpen(entry);
-    const completed = open && works.has(entry.id);
+    const work = works.get(entry.id);
+    const completed = open && Boolean(entry.quiz ? work?.diplomaName : work);
     tile.classList.toggle('tile-completed', completed);
     if (!open) {
       const lock = element('span', 'state-icon');
@@ -193,6 +206,10 @@ function showWorkPreview(work) {
 }
 
 function renderTask(entry, version) {
+  if (entry.quiz) {
+    renderQuizTask(entry, version);
+    return;
+  }
   if (entry.minPoemLines) {
     renderPoemTask(entry, version);
     return;
@@ -305,6 +322,54 @@ function renderTask(entry, version) {
       input.disabled = false;
     }
   });
+}
+
+function renderQuizTask(entry, version) {
+  const panel = element('section', 'quiz');
+  content.append(panel);
+  loadedWorks.then(() => {
+    if (version !== viewVersion) return;
+    const work = works.get(entry.id);
+    if (work?.diplomaName) {
+      showDiploma(panel, work);
+      return;
+    }
+    renderQuiz(panel, async (name) => {
+      if (!isOpen(entry)) return false;
+      const image = await drawDiploma(name);
+      const file = new File([image], 'Диплом помощника Деда Мороза.png', { type: 'image/png' });
+      const diploma = { id: entry.id, file, extension: 'png', diplomaName: name };
+      await saveWork(diploma);
+      works.set(entry.id, diploma);
+      refreshCalendar();
+      if (dialog.open && activeEntry === entry && isOpen(entry)) renderDialog(entry);
+      return true;
+    });
+  });
+}
+
+function showDiploma(panel, work) {
+  const title = element('h3', '', 'Твой диплом');
+  title.tabIndex = -1;
+  const image = element('img', 'diploma-preview');
+  previewUrl = URL.createObjectURL(work.file);
+  image.src = previewUrl;
+  image.alt = 'Диплом. Официальный помощник Деда Мороза — ' + work.diplomaName + ' — профессионально разбирается в празднике Нового года.';
+  const save = element('button', 'button primary', 'Скачать диплом');
+  save.type = 'button';
+  save.addEventListener('click', async () => {
+    save.disabled = true;
+    try {
+      const { makeDiplomaPdf } = await import('./pdf.js');
+      downloadFile(await makeDiplomaPdf(work.file), 'Диплом помощника Деда Мороза.pdf');
+    } catch {
+      if (panel.isConnected) status.textContent = 'Не удалось скачать диплом. Попробуй ещё раз.';
+    } finally {
+      save.disabled = false;
+    }
+  });
+  panel.replaceChildren(title, image, save);
+  title.focus();
 }
 
 function setupModelUpload(entry, version, input, upload) {
@@ -490,14 +555,7 @@ download.addEventListener('click', async () => {
     const { makeCollection } = await import('./pdf.js');
     const pdf = await makeCollection(saved);
     if (!isOpen(calendar[0])) return;
-    const url = URL.createObjectURL(pdf);
-    const link = element('a');
-    link.href = url;
-    link.download = 'Сборник работ.pdf';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    downloadFile(pdf, 'Сборник работ.pdf');
     collectionStatus.textContent = 'Сборник готов.';
   } catch {
     if (isOpen(calendar[0])) collectionStatus.textContent = 'Не удалось собрать PDF. Попробуй ещё раз.';
@@ -544,7 +602,7 @@ const loadedWorks = listWorks().then((saved) => {
     if (!works.has(work.id)) works.set(work.id, work);
   }
   refreshCalendar();
-  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry) && !activeEntry.minPoemLines) {
+  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry) && !activeEntry.minPoemLines && !activeEntry.quiz) {
     const work = works.get(activeEntry.id);
     showWorkPreview(work);
     if (!status.textContent) status.textContent = 'Сохранено: ' + work.file.name;

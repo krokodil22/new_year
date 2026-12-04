@@ -42,7 +42,7 @@ export const calendar = [
     formats: ['json'],
   },
   { id: 4, date: '2027-01-07', color: '#eee2f5', icon: '✧', minPoemLines: 4 },
-  { id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆' },
+  { id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆', quiz: true },
 ];
 
 export const defaultFormats = ['png', 'gif', 'jpg', 'jpeg', 'webp', 'txt', 'pdf', 'ppt', 'pptx', 'odp'];

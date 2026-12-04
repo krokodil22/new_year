@@ -100,6 +100,22 @@ async function addAttachmentPage(pdf, work, message) {
   await addCanvas(pdf, canvas);
 }
 
+async function addDiplomaPage(pdf, bytes) {
+  const image = await pdf.embedPng(bytes);
+  const page = pdf.addPage([PAGE_HEIGHT, PAGE_WIDTH]);
+  const scale = Math.min(PAGE_HEIGHT / image.width, PAGE_WIDTH / image.height);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  page.drawImage(image, { x: (PAGE_HEIGHT - width) / 2, y: (PAGE_WIDTH - height) / 2, width, height });
+}
+
+export async function makeDiplomaPdf(file) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle('Диплом помощника Деда Мороза');
+  await addDiplomaPage(pdf, await file.arrayBuffer());
+  return new Blob([await pdf.save()], { type: 'application/pdf' });
+}
+
 export async function makeCollection(works) {
   const pdf = await PDFDocument.create();
   pdf.setTitle('Новогодний сборник работ');
@@ -117,6 +133,10 @@ export async function makeCollection(works) {
       description: 'Задание ' + work.id,
     });
 
+    if (work.diplomaName) {
+      await addDiplomaPage(pdf, bytes);
+      continue;
+    }
     switch (work.extension) {
       case 'png':
       case 'gif':
