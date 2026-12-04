@@ -31,7 +31,7 @@ export const calendar = [
     linkLabel: 'AutoDraw',
   },
   { id: 3, date: '2027-01-05', color: '#dbeaf5', icon: '❅' },
-  { id: 4, date: '2027-01-07', color: '#eee2f5', icon: '✧' },
+  { id: 4, date: '2027-01-07', color: '#eee2f5', icon: '✧', minPoemLines: 4 },
   { id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆' },
 ];
 

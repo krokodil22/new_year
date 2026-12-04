@@ -77,6 +77,8 @@ dialog h2 { font-size: 30px; line-height: 1.13; margin: 0 28px 14px 0; }
 .upload { margin-top: 18px; border-top: 1px solid #e5e6da; padding-top: 14px; }
 .upload label { display: block; font-weight: 800; margin-bottom: 6px; }
 .upload input { max-width: 100%; }
+.poem-form textarea { display: block; width: 100%; min-height: 8rem; resize: vertical; padding: 10px 12px; border: 1px solid #8a9a8c; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.poem-form .button { margin-top: 12px; }
 .work-preview { margin-top: 16px; padding: 14px; border: 1px solid #dbe4d4; border-radius: 12px; background: #f2f6eb; }
 .work-preview h3 { margin: 0 0 6px; font-size: 16px; }
 .work-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }

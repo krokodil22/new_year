@@ -179,6 +179,10 @@ function showWorkPreview(work) {
 }
 
 function renderTask(entry, version) {
+  if (entry.minPoemLines) {
+    renderPoemTask(entry, version);
+    return;
+  }
   if (entry.title) content.append(element('p', '', entry.title));
   else content.append(element('p', '', 'Условие задания появится позже.'));
   if (entry.themes?.length) {
@@ -275,6 +279,66 @@ function renderTask(entry, version) {
   });
 }
 
+function renderPoemTask(entry, version) {
+  const instruction = element('p', '', 'Придумай стихотворение про Новый год или найди его в книге или интернете. Впиши в поле ниже ');
+  instruction.append(element('strong', '', 'не меньше четырёх строк'), '.');
+  instruction.id = 'poem-instruction';
+
+  const form = element('form', 'upload poem-form');
+  const label = element('label', '', 'Стихотворение');
+  label.htmlFor = 'poem-text';
+  const field = element('textarea');
+  field.id = 'poem-text';
+  field.rows = 6;
+  field.setAttribute('aria-describedby', instruction.id);
+  const save = element('button', 'button primary', 'Сохранить стихотворение');
+  save.type = 'submit';
+  field.disabled = save.disabled = true;
+  form.append(label, field, save);
+  content.append(instruction, form);
+
+  loadedWorks.then(async () => {
+    const work = works.get(entry.id);
+    if (work?.extension === 'txt') {
+      try {
+        field.value = await work.file.text();
+      } catch {
+        if (version === viewVersion) status.textContent = 'Не удалось прочитать сохранённое стихотворение.';
+      }
+    }
+    field.disabled = save.disabled = false;
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled || !isOpen(entry)) return;
+    const poem = field.value.trim();
+    const lines = poem.split('\n').filter((line) => line.trim());
+    if (lines.length < entry.minPoemLines) {
+      status.textContent = 'Впиши не меньше четырёх непустых строк.';
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return;
+    }
+
+    field.removeAttribute('aria-invalid');
+    field.disabled = save.disabled = true;
+    status.textContent = 'Сохраняем стихотворение…';
+    const file = new File([poem], 'Новогоднее стихотворение.txt', { type: 'text/plain;charset=utf-8' });
+    try {
+      const work = { id: entry.id, file, extension: 'txt' };
+      await saveWork(work);
+      works.set(entry.id, work);
+      refreshCalendar();
+      if (version === viewVersion) status.textContent = 'Стихотворение сохранено.';
+    } catch {
+      if (version === viewVersion) status.textContent = 'Не удалось сохранить стихотворение. Попробуй ещё раз.';
+    } finally {
+      field.disabled = save.disabled = false;
+    }
+  });
+}
+
 download.addEventListener('click', async () => {
   if (!isOpen(calendar[0]) || exporting) return;
   exporting = true;
@@ -337,12 +401,12 @@ dialog.addEventListener('close', () => {
 window.addEventListener('focus', refreshTime);
 document.addEventListener('visibilitychange', refreshTime);
 refreshCalendar();
-listWorks().then((saved) => {
+const loadedWorks = listWorks().then((saved) => {
   for (const work of saved) {
     if (!works.has(work.id)) works.set(work.id, work);
   }
   refreshCalendar();
-  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry)) {
+  if (dialog.open && works.has(activeEntry?.id) && isOpen(activeEntry) && !activeEntry.minPoemLines) {
     const work = works.get(activeEntry.id);
     showWorkPreview(work);
     if (!status.textContent) status.textContent = 'Сохранено: ' + work.file.name;
