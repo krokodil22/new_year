@@ -35,8 +35,12 @@ export const calendar = [
   {
     id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆',
     title: 'Создай 3D-модель Новогодней Елки',
+    exampleImage: './assets/3d1.png',
+    exampleImageAlt: 'Пример новогодней ёлки в 3D-редакторе',
     link: 'https://tetrika-learn.ru/3d/',
     linkLabel: 'Открыть 3D-редактор',
+    uploadInstruction: 'Чтобы сохранить работу, выберите "Экспорт JSON", загрузите скаченный файл ниже и выберите ракурс.',
+    exportExampleImage: './assets/3d2.png',
     formats: ['json'],
   },
 ];

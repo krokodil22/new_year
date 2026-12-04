@@ -231,7 +231,7 @@ function renderTask(entry, version) {
   if (entry.exampleImage) {
     const example = element('img', 'task-example');
     example.src = entry.exampleImage;
-    example.alt = 'Пример новогодней открытки';
+    example.alt = entry.exampleImageAlt ?? 'Пример новогодней открытки';
     content.append(example);
   }
   if (entry.link) {
@@ -239,6 +239,15 @@ function renderTask(entry, version) {
     const link = externalLink(entry.link, entry.linkLabel);
     link.classList.add('button', 'primary', 'task-link');
     content.append(link);
+  }
+  if (entry.uploadInstruction) {
+    content.append(element('p', 'task-upload-instruction', entry.uploadInstruction));
+  }
+  if (entry.exportExampleImage) {
+    const example = element('img', 'task-example');
+    example.src = entry.exportExampleImage;
+    example.alt = 'Кнопка «Экспорт JSON» в 3D-редакторе';
+    content.append(example);
   }
 
   const formats = entry.formats ?? defaultFormats;
@@ -252,7 +261,7 @@ function renderTask(entry, version) {
   input.accept = formats.map((format) => '.' + format).join(',');
   input.setAttribute('aria-describedby', 'file-hint');
   const hint = element('p', 'file-hint', isModel
-    ? 'Скачай проект из 3D-редактора и загрузи JSON-файл до 25 МБ. Затем выбери ракурс для сборника.'
+    ? 'JSON · до 25 МБ.'
     : formats.map((format) => format.toUpperCase()).join(', ') + ' · до 25 МБ. Новый файл заменит предыдущий.');
   hint.id = 'file-hint';
   upload.append(label, input, hint);
