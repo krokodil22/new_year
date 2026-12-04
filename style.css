@@ -44,6 +44,9 @@ h1 { font-size: clamp(38px, 5.2vw, 73px); line-height: .99; letter-spacing: -.06
 .windows { display: grid; gap: 13px; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; }
 .tile { display: flex; flex-direction: column; position: relative; min-height: 169px; border: 1px solid #24352820; border-radius: 18px; text-align: left; padding: 16px 17px; background: var(--tile); color: var(--ink); overflow: hidden; }
 .tile:hover { border-color: #3e6256; }
+.tile.tile-completed { background: #c6e9cc; border-color: #79ad85; }
+.tile.tile-completed:hover { border-color: #386f49; }
+.tile-completed .tile-state { color: #235936; font-weight: 800; }
 .tile-label { font-weight: 800; font-size: 13px; }
 .tile-date { margin-top: 12px; display: flex; flex-direction: column; gap: 3px; line-height: 1; }
 .tile-date strong { font-size: 49px; letter-spacing: -.065em; }

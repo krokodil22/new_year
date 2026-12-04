@@ -77,17 +77,20 @@ const tiles = calendar.map((entry) => {
     dialog.showModal();
   });
   windows.append(tile);
-  return { entry, state };
+  return { entry, tile, state };
 });
 
 function refreshCalendar() {
-  for (const { entry, state } of tiles) {
-    if (!isOpen(entry)) {
+  for (const { entry, tile, state } of tiles) {
+    const open = isOpen(entry);
+    const completed = open && works.has(entry.id);
+    tile.classList.toggle('tile-completed', completed);
+    if (!open) {
       const lock = element('span', 'state-icon');
       lock.setAttribute('aria-hidden', 'true');
       state.replaceChildren(lock, 'Скоро откроется');
     } else {
-      state.textContent = works.has(entry.id) ? '✓ Работа сохранена' : 'Открыть →';
+      state.textContent = completed ? '✓ Выполнено' : 'Открыть →';
     }
   }
   const collectionOpen = isOpen(calendar[0]);
