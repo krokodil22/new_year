@@ -128,15 +128,31 @@ function renderTask(entry, version) {
   if (entry.title) content.append(element('p', '', entry.title));
   else content.append(element('p', '', 'Условие задания появится позже.'));
   if (entry.themes?.length) {
+    const storageKey = 'tetrika-new-year-2026:theme:' + entry.id;
+    let selection = selectedThemes.get(entry.id);
+    if (!selection) {
+      try {
+        selection = localStorage.getItem(storageKey);
+      } catch {
+        // Theme selection remains available when browser storage is disabled.
+      }
+    }
     const chooseTheme = element('button', 'button theme-button', 'получить тему');
     chooseTheme.type = 'button';
-    const theme = element('p', 'task-theme', selectedThemes.get(entry.id));
+    const theme = element('p', 'task-theme', selection);
     theme.setAttribute('role', 'status');
     chooseTheme.addEventListener('click', () => {
-      const index = Math.floor(Math.random() * entry.themes.length);
-      const selection = entry.themes[index];
+      const options = entry.themes.length > 1
+        ? entry.themes.filter((option) => option !== selection)
+        : entry.themes;
+      selection = options[Math.floor(Math.random() * options.length)];
       selectedThemes.set(entry.id, selection);
       theme.textContent = selection;
+      try {
+        localStorage.setItem(storageKey, selection);
+      } catch {
+        status.textContent = 'Браузер не сохранил тему. После перезагрузки она пропадёт.';
+      }
     });
     content.append(chooseTheme, theme);
   }
