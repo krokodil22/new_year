@@ -30,10 +30,8 @@ export const calendar = [
     link: 'https://www.autodraw.com/',
     linkLabel: 'AutoDraw',
   },
-  { id: 3, date: '2027-01-05', color: '#dbeaf5', icon: '❅' },
-  { id: 4, date: '2027-01-07', color: '#eee2f5', icon: '✧', minPoemLines: 4 },
   {
-    id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆',
+    id: 3, date: '2027-01-05', color: '#dbeaf5', icon: '❅',
     title: 'Создай 3D-модель Новогодней Елки',
     exampleImage: './assets/3d1.png',
     exampleImageAlt: 'Пример новогодней ёлки в 3D-редакторе',
@@ -43,6 +41,8 @@ export const calendar = [
     exportExampleImage: './assets/3d2.png',
     formats: ['json'],
   },
+  { id: 4, date: '2027-01-07', color: '#eee2f5', icon: '✧', minPoemLines: 4 },
+  { id: 5, date: '2027-01-09', color: '#f7ddd0', icon: '❆' },
 ];
 
 export const defaultFormats = ['png', 'gif', 'jpg', 'jpeg', 'webp', 'txt', 'pdf', 'ppt', 'pptx', 'odp'];

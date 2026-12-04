@@ -1,10 +1,32 @@
 let connection;
 
+function swapTaskWorks(store) {
+  const request = store.getAll(IDBKeyRange.bound(3, 5));
+  request.onsuccess = () => {
+    const works = request.result.filter((work) => work.id === 3 || work.id === 5);
+    for (const work of works) store.delete(work.id);
+    for (const work of works) store.put({ ...work, id: work.id === 3 ? 5 : 3 });
+  };
+}
+
 function openDatabase() {
   connection ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('tetrika-new-year-2026', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('works', { keyPath: 'id' });
-    request.onsuccess = () => resolve(request.result);
+    const request = indexedDB.open('tetrika-new-year-2026', 2);
+    request.onupgradeneeded = (event) => {
+      if (event.oldVersion === 0) {
+        request.result.createObjectStore('works', { keyPath: 'id' });
+      } else if (event.oldVersion === 1) {
+        swapTaskWorks(request.transaction.objectStore('works'));
+      }
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      database.onversionchange = () => {
+        database.close();
+        connection = undefined;
+      };
+      resolve(database);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error) => {
     connection = undefined;
