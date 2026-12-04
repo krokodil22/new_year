@@ -334,7 +334,7 @@ function renderQuizTask(entry, version) {
       showDiploma(panel, work);
       return;
     }
-    renderQuiz(panel, async (name) => {
+    async function saveDiploma(name) {
       if (!isOpen(entry)) return false;
       const image = await drawDiploma(name);
       const file = new File([image], 'Диплом помощника Деда Мороза.png', { type: 'image/png' });
@@ -344,7 +344,16 @@ function renderQuizTask(entry, version) {
       refreshCalendar();
       if (dialog.open && activeEntry === entry && isOpen(entry)) renderDialog(entry);
       return true;
+    }
+
+    const intro = element('p', '', 'Тебе необходимо пройти Новогодний квиз! Нажимай, когда будешь готов!');
+    const start = element('button', 'button primary', 'Начать');
+    start.type = 'button';
+    start.addEventListener('click', () => {
+      renderQuiz(panel, saveDiploma);
+      panel.querySelector('.quiz-question, input')?.focus();
     });
+    panel.append(intro, start);
   });
 }
 
